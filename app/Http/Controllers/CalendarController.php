@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Academic\AcademicProgress;
 use App\Calendar\Events;
+use App\Calendar\ReminderSummary;
 use App\Models\CalendarEvent;
 use App\Models\FeedSync;
 use App\Models\Holiday;
@@ -46,7 +47,7 @@ class CalendarController extends Controller
     {
         $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
 
-        return $this->form($request, new CalendarEvent(['start_date' => $request->query('date', now(config('m04.timezone'))->toDateString()), 'type' => 'exam', 'all_day' => false, 'reminder_options' => []]));
+        return $this->form($request, new CalendarEvent(['start_date' => $request->query('date', now(config('m04.timezone'))->toDateString()), 'type' => 'exam', 'all_day' => false, 'reminder_options' => ['at_start']]));
     }
 
     private function form(Request $request, CalendarEvent $event): View
@@ -65,12 +66,14 @@ class CalendarController extends Controller
         $context = $this->context($request);
         $event = $this->events->save($request->user(), $request->all());
 
-        return to_route('calendar.show', ['event' => $event->id] + $context)->with('status', 'Evento guardado. Los avisos vencidos se omitieron.');
+        return to_route('calendar.show', ['event' => $event->id] + $context)->with('status', 'Evento guardado. Revisá abajo los horarios y canales de tus recordatorios.');
     }
 
     public function show(Request $request, int $event): View
     {
-        return view('calendar.show', ['event' => $this->events->own($request->user(), $event)->load('course'), 'context' => $this->context($request)]);
+        $event = $this->events->own($request->user(), $event)->load('course');
+
+        return view('calendar.show', ['event' => $event, 'reminders' => app(ReminderSummary::class)->forEvent($event), 'context' => $this->context($request)]);
     }
 
     public function edit(Request $request, int $event): View

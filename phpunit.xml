@@ -13,5 +13,16 @@
     <env name="CACHE_STORE" value="array" force="true"/>
     <env name="QUEUE_CONNECTION" value="sync" force="true"/>
     <env name="MAIL_MAILER" value="array" force="true"/>
+    <!-- Laravel reads $_SERVER before $_ENV; artisan test may inherit dotenv values. -->
+    <server name="APP_ENV" value="testing" force="true"/>
+    <server name="APP_CONFIG_CACHE" value="bootstrap/cache/config-testing.php" force="true"/>
+    <server name="DB_CONNECTION" value="pgsql" force="true"/>
+    <server name="DB_HOST" value="test-postgres" force="true"/>
+    <server name="DB_DATABASE" value="estuflow_test" force="true"/>
+    <server name="DB_USERNAME" value="estuflow_test" force="true"/>
+    <server name="BCRYPT_ROUNDS" value="4" force="true"/>
+    <server name="CACHE_STORE" value="array" force="true"/>
+    <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+    <server name="MAIL_MAILER" value="array" force="true"/>
   </php>
 </phpunit>

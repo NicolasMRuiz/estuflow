@@ -1,25 +1,11 @@
 import { test, expect, chromium } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
-import { writeFile, readFile, mkdir, rm, mkdtemp } from 'node:fs/promises';
+import { writeFile, rm, mkdtemp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { account, register, capturedLink, openSecurityLink, logout, login, assertNoHorizontalScroll, cleanScreenshot } from './support/auth.js';
 import { configureAcademic } from './support/academic.js';
+import { control } from './support/control.js';
 
-async function control(email, action, event) {
-    const directory = 'storage/framework/testing-m04';
-    await mkdir(directory, { recursive: true });
-    const id = randomUUID();
-    const request = join(directory, `${id}.request.json`);
-    const result = join(directory, `${id}.result.json`);
-    const temporary = `${request}.tmp`;
-    await writeFile(temporary, JSON.stringify({ email, action, event }));
-    const { rename } = await import('node:fs/promises');
-    await rename(temporary, request);
-    let response;
-    await expect.poll(async () => { try { response = JSON.parse(await readFile(result, 'utf8')); return true; } catch { return false; } }, { timeout: 15000, message: 'El controlador CLI aislado debe completar el fixture.' }).toBe(true);
-    await rm(result); expect(response.ok).toBe(true); return response.result;
-}
 async function ready(page, request, name) {
     const person = await register(page, account(name));
     await openSecurityLink(page, await capturedLink(request, person.email, '/verificar-email/'), '/configuracion-academica');
@@ -62,6 +48,7 @@ test('M04: evento completo, reprogramación persistente, SMTP, bandeja, carteler
     await page.goto(`/calendario/nuevo?date=${future()}&view=agenda`);
     await eventForm(page, 'Examen de Redes');
 
+    await page.getByLabel('Al comenzar', { exact: true }).uncheck();
     await page.getByLabel('24 horas antes', { exact: true }).check();
     await page.getByLabel('1 hora antes', { exact: true }).check();
     await page.getByLabel('También por email para este evento').check();

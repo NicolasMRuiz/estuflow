@@ -67,7 +67,7 @@ test('configuración, carga por año y edición contextual; cambio cancelado, in
     await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Confirmar y empezar' }).click();
     await expectPath(page, '/dashboard');
-    await expect(page.locator('.account-avatar')).toHaveText('V');
+    await expect(page.locator('.header-actions .profile-link .account-avatar')).toHaveText('V');
     await expect(page.locator('.dashboard-grid .panel-heading h2')).toHaveText(['Avance de carrera', 'Próximas actividades', 'Materias en curso', 'Correlativas']);
     await expect(page.getByRole('img', { name: /4 por ciento, 1 de 24/ })).toBeVisible();
     await expect(page.getByText('TSHSA-INGRESO-2026')).toHaveCount(0);

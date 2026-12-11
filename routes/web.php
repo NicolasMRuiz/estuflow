@@ -10,7 +10,11 @@ use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\NotesController;
+use App\Http\Controllers\PersonalPlanImportController;
+use App\Http\Controllers\PlannerController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ProfilePhotoController;
+use App\Http\Controllers\ProgressExportController;
 use App\Http\Middleware\AcademicConfigured;
 use App\Livewire\Dashboard;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +46,9 @@ Route::middleware(['guest', 'throttle:oauth'])->group(function (): void {
 Route::get('/auth/{provider}/callback', [OAuthController::class, 'callback'])->middleware('throttle:oauth')->name('oauth.callback');
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/mi-perfil', [ProfileController::class, 'index'])->name('profile.index');
+    Route::get('/mi-perfil/foto', [ProfilePhotoController::class, 'show'])->name('profile.photo.show');
+    Route::post('/mi-perfil/foto', [ProfilePhotoController::class, 'store'])->middleware('throttle:profile')->name('profile.photo.store');
+    Route::post('/mi-perfil/foto/quitar', [ProfilePhotoController::class, 'destroy'])->middleware('throttle:profile')->name('profile.photo.destroy');
     Route::post('/mi-perfil/nombre', [ProfileController::class, 'name'])->middleware('throttle:profile')->name('profile.name');
     Route::get('/mi-perfil/email', [ProfileController::class, 'email'])->name('profile.email');
     Route::post('/mi-perfil/email', [ProfileController::class, 'requestEmail'])->middleware('throttle:email-change')->name('profile.email.request');
@@ -53,6 +60,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/mi-perfil/contrasena', [ProfileController::class, 'updatePassword'])->middleware('throttle:reauth')->name('profile.password.update');
     Route::get('/mi-perfil/carrera', [AcademicController::class, 'fromProfile'])->name('profile.career');
     Route::get('/configuracion-academica', [AcademicController::class, 'choose'])->name('academic.choose');
+    Route::get('/configuracion-academica/importar', [PersonalPlanImportController::class, 'create'])->name('academic.import.create');
+    Route::post('/configuracion-academica/importar', [PersonalPlanImportController::class, 'store'])->middleware('throttle:personal-import')->name('academic.import.store');
+    Route::get('/configuracion-academica/importar/{import}', [PersonalPlanImportController::class, 'review'])->whereUuid('import')->name('academic.import.review');
+    Route::post('/configuracion-academica/importar/{import}', [PersonalPlanImportController::class, 'save'])->middleware('throttle:academic-write')->whereUuid('import')->name('academic.import.save');
+    Route::post('/configuracion-academica/importar/{import}/cancelar', [PersonalPlanImportController::class, 'cancel'])->middleware('throttle:academic-write')->whereUuid('import')->name('academic.import.cancel');
     Route::post('/configuracion-academica', [AcademicController::class, 'select'])->name('academic.select');
     Route::get('/configuracion-academica/materias', [AcademicController::class, 'draft'])->name('academic.draft');
     Route::post('/configuracion-academica/materias', [AcademicController::class, 'saveDraft'])->name('academic.save');
@@ -61,6 +73,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/configuracion-academica/cancelar', [AcademicController::class, 'cancel'])->name('academic.cancel');
     Route::middleware(AcademicConfigured::class)->group(function (): void {
         Route::get('/mi-carrera', [AcademicController::class, 'career'])->name('career.index');
+        Route::get('/mi-carrera/avance.pdf', ProgressExportController::class)->middleware('throttle:progress-export')->name('career.export');
         Route::get('/mi-carrera/{course}', [AcademicController::class, 'detail'])->whereNumber('course')->name('career.detail');
         Route::post('/mi-carrera/{course}', [AcademicController::class, 'update'])->whereNumber('course')->name('career.update');
     });
@@ -68,6 +81,16 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::post('/metodos-de-acceso/reautenticar', [AccessMethodsController::class, 'confirmPassword'])->middleware('throttle:reauth')->name('reauth.password');
     Route::post('/metodos-de-acceso/{provider}/vincular', [OAuthController::class, 'link'])->middleware('throttle:oauth')->name('oauth.link');
     Route::post('/metodos-de-acceso/{provider}/reautenticar', [OAuthController::class, 'reauthenticate'])->middleware('throttle:reauth')->name('oauth.reauthenticate');
+    Route::get('/planificador', [PlannerController::class, 'index'])->name('planner.index');
+    Route::get('/planificador/nuevo', [PlannerController::class, 'create'])->name('planner.create');
+    Route::post('/planificador', [PlannerController::class, 'store'])->middleware('throttle:planner')->name('planner.store');
+    Route::get('/planificador/{planner}', [PlannerController::class, 'show'])->whereNumber('planner')->name('planner.show');
+    Route::get('/planificador/{planner}/editar', [PlannerController::class, 'edit'])->whereNumber('planner')->name('planner.edit');
+    Route::post('/planificador/{planner}', [PlannerController::class, 'update'])->middleware('throttle:planner')->whereNumber('planner')->name('planner.update');
+    Route::get('/planificador/{planner}/eliminar', [PlannerController::class, 'confirm'])->whereNumber('planner')->name('planner.delete');
+    Route::post('/planificador/{planner}/eliminar', [PlannerController::class, 'destroy'])->middleware('throttle:planner')->whereNumber('planner')->name('planner.destroy');
+    Route::get('/planificador/{planner}/calendario', [PlannerController::class, 'eventForm'])->whereNumber('planner')->name('planner.event');
+    Route::post('/planificador/{planner}/calendario', [PlannerController::class, 'event'])->middleware('throttle:planner')->whereNumber('planner')->name('planner.event.store');
 });
 
 Route::middleware(['auth', 'verified', AcademicConfigured::class])->group(function (): void {

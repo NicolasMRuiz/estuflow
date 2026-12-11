@@ -220,6 +220,7 @@ function initializeReminderOptions() {
         const allDay = form.querySelector('[name="all_day"][type="checkbox"]').checked;
         const date = form.querySelector('[name="start_date"]').value;
         const time = form.querySelector('[name="start_time"]').value;
+        let hasExpiredOptions = false;
         form.querySelectorAll('[data-preserved-reminder]').forEach(input => input.remove());
         form.querySelectorAll('[data-reminder-offset]').forEach(input => {
             const key = input.dataset.reminderOffset;
@@ -227,6 +228,7 @@ function initializeReminderOptions() {
             const start = new Date(`${date}T${allDay ? '09:00' : (time || '00:00')}:00-03:00`);
             const offset = ['day', 'previous_morning'].includes(key) ? 86400000 : key === 'hour' ? 3600000 : 0;
             const expired = Number.isFinite(start.getTime()) && start.getTime() - offset < Date.now();
+            if (morning === allDay && expired) hasExpiredOptions = true;
             input.disabled = morning !== allDay || expired;
             input.closest('label').hidden = expired;
             if (expired && input.checked && morning === allDay) {
@@ -235,7 +237,25 @@ function initializeReminderOptions() {
                 preserved.dataset.preservedReminder = 'true'; form.append(preserved);
             }
         });
+        const expiredHint = form.querySelector('[data-expired-reminder-hint]');
+        if (expiredHint) expiredHint.hidden = !hasExpiredOptions;
     }
     form.addEventListener('change', updateOptions); updateOptions();
 }
 document.addEventListener('DOMContentLoaded', initializeReminderOptions);
+
+// Auto uses the same breakpoint as CSS; explicit Mes/Agenda links keep their state.
+function initializeCalendarView() {
+    const viewSwitch = document.querySelector('.view-switch[data-auto-view]');
+    if (!viewSwitch) return;
+    const compact = window.matchMedia('(max-width: 800px)');
+    const update = () => {
+        const current = compact.matches ? 'agenda' : 'month';
+        viewSwitch.querySelectorAll('[data-calendar-view]').forEach(link => {
+            if (link.dataset.calendarView === current) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
+        });
+    };
+    update(); compact.addEventListener('change', update);
+}
+document.addEventListener('DOMContentLoaded', initializeCalendarView);

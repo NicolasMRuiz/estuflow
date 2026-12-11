@@ -54,3 +54,13 @@ M03 corregida el 23/10 distingue `is_candidate` de `is_active`: la carrera confi
 `AccountSecurity` rota remember token, elimina sólo otras sesiones de la cuenta y sus tokens de recuperación anteriores; renueva el ID de la sesión actual. Contraseña conserva el aviso M02; email notifica al destino anterior mediante trabajo cifrado. Identidades OAuth conocidas nunca sobrescriben datos propios. No se alteran progreso, eventos, avisos ni cadencias M04.
 
 Scripts Bash compartidos para macOS/Linux y Ubuntu dentro de WSL2; bootstrap PHP en contenedor, UID/GID del anfitrión, LF y digests multiplataforma. Setup conserva env/claves y aplica sólo pendientes; start detiene procesos PHP, limpia config y los recrea con readiness. [Operación por plataforma](installation.md) y [matriz real de ejecución](evidence/m05/checks.md).
+
+## V1 · Archivos privados y planificación
+
+`ProfilePhotos` valida/reprocesa imágenes, aplica orientación EXIF, descarta metadatos y reemplaza la ruta privada bajo bloqueo de cuenta con limpieza tras commit y compensación al fallar. La ruta de lectura no acepta un usuario/archivo del cliente. `ProgressPdf` copia una instantánea consistente bajo el mismo bloqueo de cuenta usado para editar progreso y genera la descarga fuera de la transacción; usa plantilla escapada y Dompdf sin recursos remotos o scripts.
+
+`Academic/Imports` separa lectura Poppler acotada, heurísticas conservadoras y revisión persistida/versionada. `StudyPlan::visibleTo` y la selección compartida restringen planes a catálogo o propietario. Los valores desconocidos son nullable, los años admiten 1–10 y Advisory no inventa reglas generales. Confirmar una importación crea una versión personal inmutable y prepara una candidata; la activación sigue el flujo académico existente. La cartelera no incorpora planes personales a la audiencia nueva. Ver [contrato](personal-plans.md).
+
+`Planning/Planner` comparte autorización y bloqueo por cuenta con AcademicProgress. Alternativas y selecciones llevan FK compuestas por plan; las revisiones rechazan pestañas desactualizadas. `PlannerOverview` evalúa relaciones ya cargadas en memoria. `PlannerEvents` reutiliza Events y persiste una clave de envío/huella de contenido para evitar duplicación. No escribe progreso. [Contrato del Planificador](planner.md).
+
+`SecurityHeaders` agrega protecciones de framing/base/objetos, nosniff, política de referencia y no-store para respuestas autenticadas o de seguridad. No habilita un modo de pruebas permisivo. Las auditorías de dependencias forman parte de check.sh, además del análisis estático. [Alcance de la revisión](security-review-v1.md).

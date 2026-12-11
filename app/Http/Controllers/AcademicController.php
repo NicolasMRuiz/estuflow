@@ -32,7 +32,7 @@ class AcademicController extends Controller
 
     public function choose(Request $request): View
     {
-        return view('academic.choose', ['plans' => StudyPlan::with('career')->withCount('courses')->orderBy('id')->get(), 'enrollment' => $this->progress->active($request->user()), 'candidate' => $this->progress->candidate($request->user())]);
+        return view('academic.choose', ['plans' => StudyPlan::visibleTo($request->user())->with(['career', 'courses'])->withCount('courses')->orderBy('id')->get(), 'enrollment' => $this->progress->active($request->user()), 'candidate' => $this->progress->candidate($request->user())]);
     }
 
     public function select(Request $request): RedirectResponse
@@ -93,7 +93,7 @@ class AcademicController extends Controller
 
     public function career(Request $request): View
     {
-        $data = $request->validate(['year' => ['nullable', 'integer', 'between:1,3'], 'status' => ['nullable', Rule::in(array_keys(AcademicProgress::STATUSES))]]);
+        $data = $request->validate(['year' => ['nullable', 'integer', 'between:1,10'], 'status' => ['nullable', Rule::in(array_keys(AcademicProgress::STATUSES))]]);
 
         return view('academic.career', ['year' => (string) ($data['year'] ?? ''), 'statusFilter' => $data['status'] ?? '']);
     }
@@ -125,6 +125,6 @@ class AcademicController extends Controller
     /** @return array<string, mixed> */
     private function context(Request $request): array
     {
-        return $request->validate(['return_to' => ['nullable', 'in:career'], 'year' => ['nullable', 'integer', 'between:1,3'], 'filter_status' => ['nullable', Rule::in(array_keys(AcademicProgress::STATUSES))]]);
+        return $request->validate(['return_to' => ['nullable', 'in:career'], 'year' => ['nullable', 'integer', 'between:1,10'], 'filter_status' => ['nullable', Rule::in(array_keys(AcademicProgress::STATUSES))]]);
     }
 }

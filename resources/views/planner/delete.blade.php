@@ -1,0 +1,4 @@
+<x-academic-layout title="Eliminar alternativa">
+    <x-academic-header title="Planificador" />
+    <section class="academic-panel m04-form"><h1 tabindex="-1" data-page-focus>¿Eliminar esta alternativa?</h1><p><strong>{{ $alternative->name }}</strong></p><p>Se eliminará su selección y notas. Tu avance y los compromisos que ya creaste en el calendario se conservan. Esta acción no se puede deshacer.</p><form method="POST" action="{{ route('planner.destroy', $alternative->id) }}">@csrf<input type="hidden" name="confirm" value="1"><input type="hidden" name="revision" value="{{ $alternative->revision }}"><div class="form-actions"><x-action type="submit">Sí, eliminar alternativa</x-action><x-action variant="secondary" :href="route('planner.show', $alternative->id)">Cancelar</x-action></div></form></section>
+</x-academic-layout>

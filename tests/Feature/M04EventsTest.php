@@ -61,6 +61,46 @@ class M04EventsTest extends TestCase
         $this->assertDatabaseCount('calendar_events', 0);
     }
 
+    public function test_new_form_defaults_to_start_notice_but_existing_opt_out_is_preserved(): void
+    {
+        $user = User::factory()->create();
+        $this->configureAcademic($user);
+        $this->actingAs($user);
+        $this->get('/calendario/nuevo')->assertOk()->assertViewHas('event', fn ($event) => $event->reminder_options === ['at_start'] && ! $event->email_reminders);
+        $event = app(Events::class)->save($user, $this->input(['reminder_options' => []]));
+        $this->get('/calendario/'.$event->id.'/editar')->assertOk()->assertViewHas('event', fn ($event) => $event->reminder_options === []);
+        $this->get('/calendario/'.$event->id)->assertOk()->assertSee('este evento no tiene avisos programados.')->assertSee('no hay envíos programados para este evento.');
+        $this->assertDatabaseCount('event_reminders', 0);
+    }
+
+    public function test_email_without_selected_times_is_rejected_without_changing_an_existing_event(): void
+    {
+        $user = User::factory()->create();
+        $this->configureAcademic($user);
+        $event = app(Events::class)->save($user, $this->input());
+        $this->actingAs($user)->post('/calendario/'.$event->id, $this->input(['title' => 'No guardar', 'email_reminders' => 1, 'reminder_options' => []]))->assertSessionHasErrors('email_reminders');
+        $this->assertSame('Examen de prueba', $event->fresh()->title);
+        $this->assertSame(1, $event->fresh()->schedule_version);
+        $this->assertDatabaseCount('event_reminders', 2);
+    }
+
+    public function test_unchecking_all_times_survives_validation_and_never_reactivates_an_existing_event(): void
+    {
+        $user = User::factory()->create();
+        $this->configureAcademic($user);
+        $this->actingAs($user);
+        $input = $this->input(['title' => '', 'reminder_options_present' => 1]);
+        unset($input['reminder_options']);
+        $this->from('/calendario/nuevo')->post('/calendario', $input)->assertSessionHasErrors('title');
+        $response = $this->get('/calendario/nuevo')->assertOk();
+        $document = new \DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(0, $xpath->query('//input[@data-reminder-offset][@checked]')->length);
+        $this->assertDatabaseCount('calendar_events', 0);
+        $this->assertDatabaseCount('event_reminders', 0);
+    }
+
     public function test_all_day_dates_are_inclusive_and_timed_overlap_crosses_year(): void
     {
         $u = User::factory()->create();

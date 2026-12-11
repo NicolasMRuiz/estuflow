@@ -1,6 +1,6 @@
-# EstuFlow
+# EstuFlow 1.0
 
-Un espacio personal para organizar el recorrido académico: elegir carrera y plan, registrar el estado de las materias, consultar correlativas, planificar eventos con recordatorios, guardar notas y leer novedades. Mi perfil reúne datos personales, seguridad, accesos y configuración académica. El Planificador está pendiente.
+Un espacio personal para organizar el recorrido académico: elegir carrera y plan, registrar el estado de las materias, consultar correlativas, comparar alternativas en el Planificador, organizar eventos con recordatorios, guardar notas y leer novedades. Mi perfil reúne foto, datos personales, seguridad, accesos y configuración académica. Mi carrera permite descargar el avance actual en PDF y cargar un plan personal desde un PDF con revisión explícita.
 
 Laravel 13, PHP 8.4, Livewire 4, Blade y Tailwind 4; PostgreSQL 18 y Redis. Docker ejecuta PHP, Composer, Node, correo local y procesos en segundo plano.
 
@@ -17,7 +17,7 @@ La [guía de instalación](docs/installation.md) incluye los pasos de PowerShell
 Mientras esta entrega esté en revisión, seleccionar su rama publicada:
 
 ```bash
-git clone --branch codex/m05-perfil https://github.com/NicolasMRuiz/estuflow.git
+git clone --branch codex/v1.0 https://github.com/NicolasMRuiz/estuflow.git
 cd estuflow
 ./scripts/setup.sh
 ./scripts/start.sh
@@ -44,7 +44,10 @@ Para el uso diario: `./scripts/start.sh`. Para parar: `./scripts/stop.sh`; detie
 
 ## Uso y configuración
 
-- [Mi perfil y seguridad](docs/profile.md): nombre, doble confirmación de email, contraseña y carrera.
+- [Mi perfil y seguridad](docs/profile.md): foto privada, nombre, doble confirmación de email, contraseña y carrera.
+- [Planificador](docs/planner.md): alternativas por período, orientación, carga de referencia y compromisos explícitos en Calendario.
+- [Carrera personal desde PDF](docs/personal-plans.md): propuesta editable, confirmación, privacidad y límites; no requiere Python, OCR ni una IA externa.
+- [Avance en PDF y alcance V1](docs/v1.md), [Word editable para presentar el proyecto](docs/delivery/EstuFlow_V1_Presentacion_y_Guia.docx).
 - [Demostración CRUD en tres minutos](docs/demo.md): eventos y notas, con persistencia entre sesiones.
 - [Correo local y Brevo opcional](docs/mail.md), [Google/Microsoft opcionales](docs/oauth.md). Una instalación nueva usa Mailpit y proveedores deshabilitados; las credenciales personales no se distribuyen con Git. Microsoft sigue pendiente de prueba real.
 - [PostgreSQL desde DataGrip](docs/datagrip.md): conexión sólo en loopback, separada de las pruebas.
@@ -58,4 +61,6 @@ Para el uso diario: `./scripts/start.sh`. Para parar: `./scripts/stop.sh`; detie
 ./scripts/e2e.sh
 ```
 
-Ejecutar PHPUnit y E2E secuencialmente; usan exclusivamente PostgreSQL de pruebas y correo/proveedores aislados. [Pruebas y aislamiento](docs/testing.md), [arquitectura](docs/architecture.md), [interfaz](docs/ui.md), [alcance y progreso](docs/progress.md) y [evidencia M05](docs/evidence/m05/checks.md).
+Ejecutar PHPUnit y E2E secuencialmente; usan exclusivamente PostgreSQL de pruebas y correo/proveedores aislados. [Pruebas y aislamiento](docs/testing.md), [arquitectura](docs/architecture.md), [interfaz](docs/ui.md), [alcance y progreso](docs/progress.md), [revisión de seguridad V1](docs/security-review-v1.md) y [evidencia V1](docs/evidence/v1.0/checks.md).
+
+V1 conserva una carrera activa. Docentes, chat entre estudiantes y varias carreras simultáneas están fuera de esta versión. Google/Microsoft y Brevo requieren credenciales propias; sus pruebas reales se distinguen de las pruebas automatizadas. El servidor incluido es de desarrollo local: esta entrega no hace un despliegue público.

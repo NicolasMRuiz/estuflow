@@ -23,7 +23,7 @@ class Advisory
     {
         $row = $this->rows->get($course->id);
         if ($final) {
-            return $row?->status !== 'approved' ? 'missing' : ($row->approval_method === 'final' ? 'complete' : 'uncertain');
+            return $row?->status !== 'approved' ? 'missing' : (in_array($row->approval_method, ['final', 'promotion'], true) ? 'complete' : 'uncertain');
         }
 
         return in_array($row?->status, ['approved', 'regularized'], true) ? 'complete' : 'missing';
@@ -38,7 +38,11 @@ class Advisory
     /** @return array<string, mixed> */
     public function year(int $year): array
     {
-        $rule = $this->enrollment->plan->yearRules->firstWhere('academic_year', $year)->source_data;
+        $entry = $this->enrollment->plan->yearRules->firstWhere('academic_year', $year);
+        if ($entry === null) {
+            return ['state' => 'uncertain', 'text' => 'Sin información sobre requisitos generales de ingreso a este año.', 'observed' => 'El plan personal no define requisitos generales del instituto. Confirmalos con tu institución.', 'unknown' => true];
+        }
+        $rule = $entry->source_data;
         if ($rule['kind'] === 'administrative_conditions') {
             return ['state' => 'uncertain', 'text' => $rule['source_text'], 'observed' => 'Documentación, ingreso y libreta: información administrativa sin constancia institucional en EstuFlow.'];
         }
@@ -57,7 +61,7 @@ class Advisory
         }
         $state = $definite >= $rule['minimum_final_passed_courses'] && $specificDefinite >= $rule['minimum_specific_final_passed_courses'] ? 'complete' : ($possible >= $rule['minimum_final_passed_courses'] && $specificPossible >= $rule['minimum_specific_final_passed_courses'] ? 'uncertain' : 'missing');
 
-        return ['state' => $state, 'text' => $rule['source_text'], 'observed' => "Finales aprobados que declaraste del año anterior: {$definite}. De formación específica: {$specificDefinite}. El instituto evalúa esta condición a la fecha de inscripción.", 'ambiguous' => $possible - $definite];
+        return ['state' => $state, 'text' => $rule['source_text'], 'observed' => "Materias aprobadas por final o promoción del año anterior: {$definite}. De formación específica: {$specificDefinite}. El instituto evalúa esta condición a la fecha de inscripción.", 'ambiguous' => $possible - $definite];
     }
 
     /** @return array<string, mixed> */
@@ -70,7 +74,8 @@ class Advisory
                 $required = $requirement->requiredCourse;
                 $conditions[] = ['course' => $required, 'state' => $this->evidence($required, $kind !== 'to_enroll_requires_coursework')];
             }
-            $columns[$kind] = ['state' => self::combine(array_column($conditions, 'state')), 'conditions' => $conditions];
+            $unknown = $this->enrollment->plan->owner_user_id !== null && ! ($course->source_data['requirements_known'] ?? false);
+            $columns[$kind] = ['state' => $unknown ? 'uncertain' : self::combine(array_column($conditions, 'state')), 'conditions' => $conditions, 'unknown' => $unknown];
         }
         $year = $this->year($course->academic_year);
         $specials = [];
@@ -78,7 +83,7 @@ class Advisory
             $others = $this->enrollment->plan->courses->reject(fn (PlanCourse $other): bool => $other->id === $course->id);
             $finals = $others->filter(fn (PlanCourse $other): bool => $this->evidence($other, true) === 'complete')->count();
             $ambiguous = $others->filter(fn (PlanCourse $other): bool => $this->evidence($other, true) === 'uncertain')->count();
-            $specials[] = ['state' => 'uncertain', 'source' => $special->source_data, 'observed' => 'Finales declarados de las demás materias: '.$finals.' de '.$others->count().'. Aprobaciones con método por confirmar: '.$ambiguous.'. Se excluye esta práctica.'];
+            $specials[] = ['state' => 'uncertain', 'source' => $special->source_data, 'observed' => 'Demás materias aprobadas por final o promoción: '.$finals.' de '.$others->count().'. Aprobaciones sin método especificado: '.$ambiguous.'. Se excluye esta práctica.'];
         }
 
         return ['columns' => $columns, 'year' => $year, 'specials' => $specials, 'enrollment' => self::combine([$year['state'], $columns['to_enroll_requires_coursework']['state'], $columns['to_enroll_requires_finals']['state']]), 'final' => self::combine([$columns['to_take_final_requires_finals']['state'], ...array_column($specials, 'state')])];

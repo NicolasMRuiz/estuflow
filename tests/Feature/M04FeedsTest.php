@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Academic\AcademicProgress;
 use App\Feeds\BoardParser;
 use App\Feeds\SharedFeeds;
+use App\Models\AcademicEnrollment;
 use App\Models\BoardPost;
 use App\Models\FeedSync;
 use App\Models\Holiday;
@@ -104,6 +106,10 @@ class M04FeedsTest extends TestCase
         $notReady = User::factory()->create();
         $unverified = User::factory()->unverified()->create();
         $this->configureAcademic($unverified);
+        $personalUser = User::factory()->create();
+        $personalPlan = app(AcademicProgress::class)->active($eligible)->plan->replicate();
+        $personalPlan->forceFill(['key' => 'private-feed-fixture', 'owner_user_id' => $personalUser->id])->save();
+        AcademicEnrollment::create(['user_id' => $personalUser->id, 'study_plan_id' => $personalPlan->id, 'is_active' => true, 'completed_at' => now()]);
         $newHtml = str_replace('</body>', '<div class="noticia"><img src="files-cartelera/20261024120000.jpg"><h3>IMPORTANTE</h3><div class="descripcion">Nuevo ficticio.</div><span class="fecha">24-10-2026</span></div></body>', $this->fixture());
         Http::fake([BoardParser::SOURCE => Http::sequence()->push($this->fixture())->push($newHtml)->push(str_replace('Nuevo ficticio.', 'Editado ficticio.', $newHtml))->push('<html>Login o mantenimiento</html>')]);
         $s = app(SharedFeeds::class);
@@ -120,6 +126,7 @@ class M04FeedsTest extends TestCase
         $s->fanOut();
         $this->assertDatabaseCount('inbox_notices', 1);
         $this->assertSame($eligible->id, InboxNotice::sole()->user_id);
+        $this->assertDatabaseMissing('board_recipients', ['user_id' => $personalUser->id]);
         DB::table('board_recipients')->update(['delivered_at' => null]);
         $s->fanOut();
         $this->assertDatabaseCount('inbox_notices', 1);

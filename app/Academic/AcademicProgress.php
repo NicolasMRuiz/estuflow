@@ -37,7 +37,7 @@ class AcademicProgress
     {
         return DB::transaction(function () use ($user, $planId): AcademicEnrollment {
             User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $plan = StudyPlan::findOrFail($planId);
+            $plan = StudyPlan::visibleTo($user)->findOrFail($planId);
             $current = AcademicEnrollment::where('user_id', $user->id)->where('is_active', true)->first();
             if ($current?->study_plan_id === $plan->id && $current->completed_at !== null) {
                 return $current;
@@ -73,7 +73,7 @@ class AcademicProgress
                 $validatedPayload = Validator::make($payload, [
                     $prefix => ['required', 'array:status,approval_method'],
                     $prefix.'.status' => ['required', Rule::in(array_keys(self::STATUSES))],
-                    $prefix.'.approval_method' => ['nullable', Rule::in($course->accreditation_instance === 'P' ? array_keys(self::METHODS) : ['unspecified', 'final'])],
+                    $prefix.'.approval_method' => ['nullable', Rule::in($course->accreditation_instance !== 'R' ? array_keys(self::METHODS) : ['unspecified', 'final'])],
                 ])->validate();
                 $row = $draft ? $validatedPayload['entries'][$id] : $validatedPayload['entry'];
                 $validated[$id] = ['status' => $row['status'], 'approval_method' => $row['status'] === 'approved' ? ($row['approval_method'] ?? 'unspecified') : null];

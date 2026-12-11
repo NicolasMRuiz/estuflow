@@ -1,4 +1,6 @@
 * text=auto eol=lf
+*.pdf binary
+*.docx binary
 
 *.blade.php diff=html
 *.css diff=css

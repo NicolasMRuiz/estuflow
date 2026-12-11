@@ -190,7 +190,7 @@ class AcademicTest extends TestCase
         $this->get('/dashboard')->assertSee('100 %')->assertSee('23 de 23 materias aprobadas');
     }
 
-    public function test_final_and_coursework_columns_remain_separate_and_promotions_are_uncertain(): void
+    public function test_final_and_coursework_columns_remain_separate_and_final_or_promotion_satisfy_final_requirements(): void
     {
         $user = User::factory()->create();
         $this->configureAcademic($user);
@@ -203,11 +203,18 @@ class AcademicTest extends TestCase
         $this->setState($user, '294', 'approved', 'promotion');
         $course = $this->course('310')->load(['requirements.requiredCourse', 'specialRules']);
         $guidance = (new Advisory(app(AcademicProgress::class)->active($user)))->course($course);
-        $this->assertSame('uncertain', $guidance['columns']['to_enroll_requires_finals']['state']);
+        $this->assertSame('complete', $guidance['columns']['to_enroll_requires_finals']['state']);
+        $guidance = (new Advisory(app(AcademicProgress::class)->active($user)))->course($this->course('302')->load(['requirements.requiredCourse', 'specialRules']));
+        $this->assertSame('complete', $guidance['columns']['to_take_final_requires_finals']['state']);
+        $this->actingAs($user)->get(route('career.detail', $this->course('302')->id))->assertOk()
+            ->assertSee('Materias aprobadas por final o promoción')
+            ->assertDontSee('el plan no aclara si promoción equivale a final');
         $this->setState($user, '294', 'approved', 'final');
         $this->assertSame('complete', (new Advisory(app(AcademicProgress::class)->active($user)))->evidence($this->course('294'), true));
         $this->setState($user, '294', 'approved');
         $this->assertSame('uncertain', (new Advisory(app(AcademicProgress::class)->active($user)))->evidence($this->course('294'), true));
+        $this->get(route('career.detail', $this->course('302')->id))->assertOk()
+            ->assertSee('no especificaste el método de alguna aprobación');
     }
 
     public function test_year_rule_counts_previous_year_finals_and_specific_formation_only(): void
@@ -223,24 +230,31 @@ class AcademicTest extends TestCase
         $this->assertSame('missing', $advisory()->year(3)['state']);
         $this->setState($user, '302', 'approved', 'promotion');
         $this->setState($user, '305', 'approved', 'final');
-        $this->assertSame('uncertain', $advisory()->year(3)['state']);
-        $this->setState($user, '302', 'approved', 'final');
         $this->assertSame('complete', $advisory()->year(3)['state']);
+        $this->assertSame(0, $advisory()->year(3)['ambiguous']);
+        $this->assertStringContainsString('final o promoción del año anterior: 2', $advisory()->year(3)['observed']);
+        $this->setState($user, '302', 'approved');
+        $this->assertSame('uncertain', $advisory()->year(3)['state']);
+        $this->assertSame(1, $advisory()->year(3)['ambiguous']);
         $this->assertSame('uncertain', $advisory()->year(1)['state']);
     }
 
-    public function test_todas_excludes_self_and_keeps_timing_uncertain_even_with_all_other_finals(): void
+    public function test_todas_counts_final_and_promotion_excludes_self_and_keeps_only_timing_uncertain(): void
     {
         $user = User::factory()->create();
         $enrollment = $this->configureAcademic($user);
         foreach ($enrollment->plan->courses->where('code', '!=', '316') as $course) {
-            $this->setState($user, $course->code, 'approved', 'final');
+            $this->setState($user, $course->code, 'approved', $course->accreditation_instance === 'P' ? 'promotion' : 'final');
         }
         $course = $this->course('316')->load(['requirements.requiredCourse', 'specialRules']);
         $result = (new Advisory(app(AcademicProgress::class)->active($user)))->course($course);
         $this->assertSame('uncertain', $result['final']);
         $this->assertStringContainsString('22 de 22', $result['specials'][0]['observed']);
+        $this->assertStringContainsString('Aprobaciones sin método especificado: 0', $result['specials'][0]['observed']);
         $this->assertStringContainsString('finales de todas', $result['specials'][0]['source']['source_note']);
+        $this->actingAs($user)->get(route('career.detail', $course->id))->assertOk()
+            ->assertSee('si se exige al rendir el final o al acreditar la práctica')
+            ->assertDontSee('cómo se consideran las promociones');
         $this->setState($user, '316', 'approved', 'final');
         $this->assertSame('approved', app(AcademicProgress::class)->active($user)->progress->firstWhere('plan_course_id', $course->id)->status);
     }

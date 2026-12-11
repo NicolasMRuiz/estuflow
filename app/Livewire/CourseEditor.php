@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Academic\AcademicProgress;
+use App\Models\AcademicEnrollment;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -26,8 +27,8 @@ class CourseEditor extends Component
     {
         $this->courseId = $courseId;
         $this->context = $context;
-        $this->authorizeCourse($progress);
-        $row = $progress->active(Auth::user())->progress->firstWhere('plan_course_id', $courseId);
+        $enrollment = $this->authorizeCourse($progress);
+        $row = $enrollment->progress->firstWhere('plan_course_id', $courseId);
         $this->status = $row->status;
         $this->approvalMethod = $row->approval_method ?? 'unspecified';
     }
@@ -53,14 +54,18 @@ class CourseEditor extends Component
     public function render(): View
     {
         $progress = app(AcademicProgress::class);
-        $this->authorizeCourse($progress);
+        $enrollment = $this->authorizeCourse($progress);
 
-        return view('livewire.course-editor', ['course' => $progress->ownCourse(Auth::user(), $this->courseId)]);
+        return view('livewire.course-editor', ['course' => $enrollment->plan->courses->firstWhere('id', $this->courseId)]);
     }
 
-    private function authorizeCourse(AcademicProgress $progress): void
+    private function authorizeCourse(AcademicProgress $progress): AcademicEnrollment
     {
         abort_unless(Auth::check() && Auth::user()->hasVerifiedEmail(), 403);
-        $progress->ownCourse(Auth::user(), $this->courseId);
+        $enrollment = $progress->active(Auth::user());
+        abort_unless($enrollment?->completed_at !== null, 403);
+        abort_unless($enrollment->plan->courses->contains('id', $this->courseId), 404);
+
+        return $enrollment;
     }
 }

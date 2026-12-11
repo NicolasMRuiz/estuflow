@@ -28,8 +28,10 @@ class CareerBrowser extends Component
     public function edit(int $courseId, AcademicProgress $progress): void
     {
         $this->authorizeAccount();
-        $progress->ownCourse(Auth::user(), $courseId);
-        $row = $progress->active(Auth::user())->progress->firstWhere('plan_course_id', $courseId);
+        $enrollment = $progress->active(Auth::user());
+        abort_unless($enrollment?->completed_at !== null, 403);
+        abort_unless($enrollment->plan->courses->contains('id', $courseId), 404);
+        $row = $enrollment->progress->firstWhere('plan_course_id', $courseId);
         $this->editingCourseId = $courseId;
         $this->status = $row->status;
         $this->approvalMethod = $row->approval_method ?? 'unspecified';

@@ -1,6 +1,18 @@
 # Mi perfil
 
-El enlace Mi perfil del encabezado y la tarjeta de cuenta de Inicio abren `/mi-perfil`. Requiere sesión y email verificado; se puede entrar antes de configurar carrera. Tres grupos: Datos personales, Seguridad y accesos, Mi carrera.
+El avatar Mi perfil del encabezado abre `/mi-perfil`. Requiere sesión y email verificado; se puede entrar antes de configurar carrera. Inicio conserva ese único acceso, sin repetir la tarjeta de cuenta junto al saludo. Tres grupos: Datos personales, Seguridad y accesos, Mi carrera. El título Datos personales se presenta por separado de la foto.
+
+## Foto de perfil · V1
+
+En Datos personales, Foto de perfil permite elegir JPEG, PNG o WebP, guardar y quitar la imagen. Es opcional: sin foto, el avatar del encabezado muestra la inicial. El archivo no se envía al seleccionarlo: requiere Guardar foto y el formulario funciona sin JavaScript. El recorte es cuadrado y centrado; no se ofrece un editor de recorte. Quitar foto vuelve a la inicial sin alterar nombre, acceso ni datos académicos.
+
+El servidor exige cuenta autenticada/verificada, CSRF y el límite compartido de operaciones de perfil de 20/minuto por cuenta. Sólo acepta el archivo `photo`, no IDs ni atributos de usuario. Valida el contenido real y los límites antes de decodificar: 2 MB, 4096 píxeles por lado y 12 megapíxeles en total. SVG, GIF, PDF y archivos que sólo cambian su extensión se rechazan. GD vuelve a decodificar y renderizar a JPEG de 256×256, aplicando primero la orientación EXIF de fotos JPEG de teléfono mediante la extensión oficial `exif`; no conserva el archivo original, EXIF, nombres aportados ni otros metadatos. Requiere `exif` y GD con JPEG, PNG y WebP en la imagen PHP.
+
+La única ruta persistida lleva un UUID aleatorio bajo `storage/app/private/profile-photos`; no se hace público el disco ni se genera `storage:link`. `profile_photo_path` no admite asignación masiva y está oculto de la representación del usuario. GET `/mi-perfil/foto` sirve exclusivamente la foto de la sesión propia, sin IDs ni tokens en URL, como `image/jpeg` con `nosniff` y caché `private, no-store`; una cuenta diferente no puede consultar el archivo de otra. El avatar reutiliza ese endpoint.
+
+El reemplazo escribe la imagen nueva y bloquea la cuenta en una transacción. Si falla la persistencia, compensa quitando la copia nueva y conserva la anterior; la imagen previa sólo se elimina después del commit. Quitar también elimina el archivo después del commit. Un fallo de limpieza se registra con un mensaje constante sin rutas ni datos personales y conserva la foto vigente; no revierte una transición ya confirmada. La migración únicamente agrega una columna nullable y mantiene cuentas/datos existentes.
+
+Para probar: guardar una foto, navegar a Inicio y comprobar el mismo avatar; reemplazarla y quitarla; enviar un PDF o SVG renombrado y una imagen de más de 2 MB y comprobar el error sin perder la foto vigente. La suite `ProfilePhotoTest` cubre formatos reales, límites, propiedad, caché privada, reemplazo/borrado, fallo de persistencia, restricciones de entrada y límites de intentos. Sus archivos usan un disco fake de testing; no toca fotos reales.
 
 ## Datos personales
 

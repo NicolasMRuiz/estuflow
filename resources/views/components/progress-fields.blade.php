@@ -19,7 +19,7 @@
         <label for="method-{{ $course->id }}">Aprobación (opcional) <span class="sr-only">de {{ $course->display_name }}</span></label>
         <select id="method-{{ $course->id }}" name="{{ $methodName }}" @if($draft) x-model="method" @else wire:model="approvalMethod" @endif :disabled="{{ $draft ? 'state' : '$wire.status' }} !== 'approved'" data-method-select @error($prefix.'approval_method') aria-invalid="true" aria-describedby="method-error-{{ $course->id }}" @enderror>
             @foreach(\App\Academic\AcademicProgress::METHODS as $value => $label)
-                @if($value !== 'promotion' || $course->accreditation_instance === 'P')<option value="{{ $value }}" @selected($savedMethod === $value)>{{ $label }}</option>@endif
+                @if($value !== 'promotion' || $course->accreditation_instance !== 'R')<option value="{{ $value }}" @selected($savedMethod === $value)>{{ $label }}</option>@endif
             @endforeach
         </select>
         @error($prefix.'approval_method')<p class="field-error" role="alert" id="method-error-{{ $course->id }}">{{ $message }}</p>@enderror

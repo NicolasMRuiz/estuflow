@@ -116,7 +116,7 @@ class SharedFeeds
                     $post->save();
                     if ($new && ! $baseline) {
                         // Snapshot audience now: future accounts/enrollments never receive history.
-                        DB::statement('INSERT INTO board_recipients (board_post_id, user_id) SELECT ?, u.id FROM users u WHERE u.email_verified_at IS NOT NULL AND EXISTS (SELECT 1 FROM academic_enrollments e WHERE e.user_id=u.id AND e.is_active=true AND e.completed_at IS NOT NULL) ON CONFLICT DO NOTHING', [$post->id]);
+                        DB::statement('INSERT INTO board_recipients (board_post_id, user_id) SELECT ?, u.id FROM users u WHERE u.email_verified_at IS NOT NULL AND EXISTS (SELECT 1 FROM academic_enrollments e JOIN study_plans p ON p.id=e.study_plan_id WHERE e.user_id=u.id AND e.is_active=true AND e.completed_at IS NOT NULL AND p.owner_user_id IS NULL) ON CONFLICT DO NOTHING', [$post->id]);
                     }
                 }
                 $local = CarbonImmutable::now(config('m04.timezone'));

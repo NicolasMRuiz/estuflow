@@ -62,3 +62,19 @@ M04 se considera funcional según Nicolás; sus refinamientos visuales generales
 6. **M05-06:** regresión PostgreSQL/E2E, SMTP aislado, prueba concurrente real, capturas responsive/zoom, actualización acotada Vite 8.3.2 → 8.3.5 con lockfile y audit sin vulnerabilidades reportadas. [Resultados y límites](evidence/m05/checks.md).
 
 Rama `codex/m05-perfil` basada en M04 mientras su PR siga pendiente; entrega para revisión, sin merge ni despliegue. Google/Brevo reales y Microsoft no se acreditan con dobles/Mailpit. Windows/WSL2 y arquitecturas no ejecutadas se mantienen como NO EJECUTADO. Perfil funcional no equivale a aprobación visual general.
+
+## Correcciones de uso y estética · 11 de diciembre de 2026
+
+Aplicados los ajustes solicitados: flechas de selects con margen, promoción equivalente a final, acciones de cabecera al borde derecho, avatar inicial compartido y padding de actividades de Inicio. Se revisaron foco, objetivos de interacción, cabeceras móviles, navegación mensual y marca de vista activa.
+
+Los recordatorios distinguen avisos dentro de EstuFlow y email, con estados reales y explicación de su horario. Los nuevos eventos con hora ofrecen Al comenzar preseleccionado y desmarcable; email permanece opt-in. Sin cambios en eventos existentes ni avisos retroactivos. La lógica de presentación se centraliza en `ReminderSummary`.
+
+Checks locales, 183 pruebas PHP con 1.342 aserciones y 17 recorridos E2E aprobados; se corrigió también la herencia de configuración de caché/cola/correo de PHPUnit sin desactivar límites. Evidencia responsive, zoom y límites en [correcciones de diciembre](evidence/dec11-fixes/checks.md). Aplicación relanzada con app/worker/scheduler healthy; configuración y datos locales conservados, sin dependencias nuevas, merge ni despliegue. Estos cambios permanecen locales; no se atribuyen resultados históricos de GitHub Actions a esta revisión.
+
+## V1.0 · 11 de diciembre de 2026
+
+Implementados foto privada de perfil con reprocesado, descarga del avance en PDF con estilo EstuFlow, importación privada de carrera desde PDF con revisión/confirmación y Planificador por período con alternativas y compromisos idempotentes en Calendario. Se elimina el acceso repetido al perfil en Inicio y el avatar junto al título Datos personales. Se incorporan las correcciones de uso anteriores sin alterar estados académicos ni archivos de entorno.
+
+Revisión de seguridad: actualizaciones compatibles de dependencias con lockfiles, cabeceras, privacidad de archivos y planes, consultas académicas sin cargas repetidas e índices nuevos. Auditorías Composer/npm sin avisos conocidos; no se presenta como auditoría independiente o prueba de carga. Setup/check/start PASS; 221 pruebas PHP con 1.840 aserciones y 21 E2E, secuenciales en PostgreSQL aislado. [Alcance y operación](v1.md), [revisión de seguridad](security-review-v1.md) y [evidencia/estado real de GitHub](evidence/v1.0/checks.md).
+
+Word editable de 11 páginas con explicación para principiantes, capturas ficticias y guion de demostración, revisado página por página. No se recibió la presentación de referencia anunciada; no se afirma replicar su diseño. Docentes, chat por carrera y varias carreras simultáneas quedan como trabajo futuro. La versión no incluye merge ni despliegue público.

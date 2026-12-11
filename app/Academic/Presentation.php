@@ -16,7 +16,7 @@ class Presentation
 
     public static function plan(StudyPlan $plan): string
     {
-        return 'Plan para ingresos desde '.$plan->entry_cohort_from;
+        return $plan->owner_user_id !== null ? 'Plan personal · '.$plan->courses->max('academic_year').' años' : 'Plan para ingresos desde '.$plan->entry_cohort_from;
     }
 
     public static function countLabel(string $state, int $count): string

@@ -73,7 +73,7 @@ class CatalogImporter
                 }
             }
 
-            return StudyPlan::count();
+            return StudyPlan::whereNull('owner_user_id')->count();
         });
     }
 

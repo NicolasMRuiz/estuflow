@@ -18,11 +18,8 @@
         <div class="sidebar-brand"><x-brand /><span class="sidebar-subtitle">Tu espacio académico</span></div>
         <nav aria-label="Navegación principal">
             <span class="nav-label">MI ESPACIO</span>
-            @foreach(['dashboard' => ['Inicio', 'home'], 'career.index' => ['Mi carrera', 'book'], 'calendar.index' => ['Calendario', 'calendar']] as $name => [$label, $icon])
-                <a href="{{ route($name) }}" @if(request()->routeIs($name) || ($name === 'career.index' && request()->routeIs('career.*')) || ($name === 'calendar.index' && request()->routeIs('calendar.*'))) aria-current="page" @endif class="nav-item {{ request()->routeIs($name) || ($name === 'career.index' && request()->routeIs('career.*')) || ($name === 'calendar.index' && request()->routeIs('calendar.*')) ? 'active' : '' }}" @click="menuOpen = false"><x-icon :name="$icon" size="21" /><span>{{ $label }}</span></a>
-            @endforeach
-            @foreach(['Planificador' => 'route'] as $label => $icon)
-                <div class="nav-item pending" aria-disabled="true"><x-icon :name="$icon" size="21" /><span>{{ $label }}</span><span class="soon">Próximo</span></div>
+            @foreach(['dashboard' => ['Inicio', 'home', 'dashboard'], 'career.index' => ['Mi carrera', 'book', 'career.*'], 'calendar.index' => ['Calendario', 'calendar', 'calendar.*'], 'planner.index' => ['Planificador', 'route', 'planner.*']] as $name => [$label, $icon, $pattern])
+                <a href="{{ route($name) }}" @if(request()->routeIs($pattern)) aria-current="page" @endif class="nav-item {{ request()->routeIs($pattern) ? 'active' : '' }}" @click="menuOpen = false"><x-icon :name="$icon" size="21" /><span>{{ $label }}</span></a>
             @endforeach
         </nav>
         <div class="sidebar-bottom"><div class="sidebar-note"><x-icon name="spark" size="23" /><p>Cada camino es distinto.<br><strong>Este es el tuyo.</strong></p></div><span class="sidebar-version">EstuFlow · Tu espacio académico</span></div>

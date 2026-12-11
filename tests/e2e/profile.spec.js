@@ -38,7 +38,7 @@ test('M05 perfil: nombre, doble confirmación SMTP, contraseña y sesiones reale
     await capture(page, 'perfil');
     await page.goto('/dashboard');
     await expect(page.getByRole('heading', { name: 'Hola, Ángela María Prueba.' })).toBeVisible();
-    await expect(page.locator('.account-avatar')).toHaveText('Á');
+    await expect(page.locator('.header-actions .profile-link .account-avatar')).toHaveText('Á');
     await page.goto('/notas/nueva');
     await page.getByLabel('Tu nota', { exact: true }).fill('Apunte que se conserva al cambiar el email.');
     await page.getByRole('button', { name: 'Guardar nota', exact: true }).click();

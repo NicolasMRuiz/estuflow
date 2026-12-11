@@ -17,7 +17,7 @@ class Events
 {
     public const TYPES = ['exam' => 'Examen', 'assignment' => 'Entrega', 'class' => 'Clase', 'other' => 'Otro'];
 
-    public const TIMED = ['day' => '24 horas antes', 'hour' => '1 hora antes'];
+    public const TIMED = ['day' => '24 horas antes', 'hour' => '1 hora antes', 'at_start' => 'Al comenzar'];
 
     public const ALL_DAY = ['previous_morning' => 'El día anterior a las 09:00', 'same_morning' => 'Ese día a las 09:00'];
 
@@ -36,7 +36,7 @@ class Events
                 'title' => ['required', 'string', 'max:160'], 'type' => ['required', Rule::in(array_keys(self::TYPES))], 'description' => ['nullable', 'string', 'max:4000'], 'place' => ['nullable', 'string', 'max:200'],
                 'all_day' => ['required', 'boolean'], 'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before_or_equal:2199-12-31'], 'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date', 'before_or_equal:2199-12-31'],
                 'start_time' => ['nullable', 'required_if:all_day,0', 'date_format:H:i'], 'end_time' => ['nullable', 'date_format:H:i'], 'plan_course_id' => ['nullable', 'integer'],
-                'reminder_options' => ['sometimes', 'array', 'max:2'], 'reminder_options.*' => ['string', 'distinct', Rule::in(array_keys($input['all_day'] ?? false ? self::ALL_DAY : self::TIMED))], 'email_reminders' => ['sometimes', 'boolean'],
+                'reminder_options' => ['sometimes', 'array', 'max:'.(($input['all_day'] ?? false) ? 2 : 3)], 'reminder_options.*' => ['string', 'distinct', Rule::in(array_keys($input['all_day'] ?? false ? self::ALL_DAY : self::TIMED))], 'email_reminders' => ['sometimes', 'boolean'],
                 'user_id' => ['prohibited'], 'schedule_version' => ['prohibited'],
             ], ['start_time.required_if' => 'Indicá la hora de inicio.', 'end_date.after_or_equal' => 'La fecha final debe ser igual o posterior al inicio.'])->validate();
             $courseId = empty($v['plan_course_id']) ? null : (int) $v['plan_course_id'];
@@ -63,6 +63,9 @@ class Events
             if ($email && ! $user->hasVerifiedEmail()) {
                 throw ValidationException::withMessages(['email_reminders' => 'Verificá tu email antes de activar este canal.']);
             }
+            if ($email && $options === []) {
+                throw ValidationException::withMessages(['email_reminders' => 'Elegí al menos un horario para recibir recordatorios por email.']);
+            }
             $event->fill(['title' => $v['title'], 'type' => $v['type'], 'description' => $v['description'] ?? null, 'place' => $v['place'] ?? null, 'plan_course_id' => $courseId, 'all_day' => $allDay, 'start_date' => $v['start_date'], 'end_date' => $allDay || $ends ? $endDate : $v['start_date'], 'starts_at' => $starts, 'ends_at' => $ends, 'reminder_options' => $options, 'email_reminders' => $email]);
             $changed = ! $event->exists || $event->isDirty(['all_day', 'start_date', 'end_date', 'starts_at', 'ends_at', 'reminder_options', 'email_reminders']);
             if ($event->exists && $changed) {
@@ -74,10 +77,13 @@ class Events
                 EventReminder::where('calendar_event_id', $event->id)->whereIn('email_status', ['pending', 'queued'])->update(['email_status' => 'cancelled']);
                 foreach ($options as $offset) {
                     $due = $this->due($event, $offset);
-                    if ($due->lt(now()) || $event->cutoff()->lte(now())) {
+                    // A minute-based scheduler needs a short delivery window at the start.
+                    // An explicit end remains authoritative; earlier reminders keep their cutoff.
+                    $usefulUntil = $offset === 'at_start' && ! $event->ends_at ? $due->addMinutes(10) : $event->cutoff();
+                    if ($due->lt(now()) || $usefulUntil->lte(now())) {
                         continue;
                     }
-                    EventReminder::create(['calendar_event_id' => $event->id, 'user_id' => $user->id, 'version' => $event->schedule_version, 'offset' => $offset, 'due_at' => $due, 'useful_until' => $event->cutoff(), 'email_status' => $email ? 'pending' : 'off']);
+                    EventReminder::create(['calendar_event_id' => $event->id, 'user_id' => $user->id, 'version' => $event->schedule_version, 'offset' => $offset, 'due_at' => $due, 'useful_until' => $usefulUntil, 'email_status' => $email ? 'pending' : 'off']);
                 }
             }
 
@@ -93,7 +99,14 @@ class Events
             return ($offset === 'previous_morning' ? $morning->subDay() : $morning)->utc();
         }
 
-        return $offset === 'day' ? $event->starts_at->subDay() : $event->starts_at->subHour();
+        $start = $event->starts_at ?? throw new \LogicException('Un evento con hora requiere su inicio.');
+
+        return match ($offset) {
+            'day' => $start->subDay(),
+            'hour' => $start->subHour(),
+            'at_start' => $start,
+            default => throw new \InvalidArgumentException('Horario de recordatorio desconocido.'),
+        };
     }
 
     public function delete(User $user, int $id): void

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Calendar\Events;
 use App\Calendar\Reminders;
+use App\Calendar\ReminderSummary;
 use App\Jobs\SendReminderEmail;
 use App\Models\EventReminder;
 use App\Models\InboxNotice;
@@ -56,6 +57,88 @@ class M04RemindersTest extends TestCase
         $e = app(Events::class)->save($this->user, $this->input(['all_day' => 1, 'end_date' => '2026-10-25', 'reminder_options' => ['previous_morning', 'same_morning']]));
         $this->assertSame(['2026-10-23 12:00', '2026-10-24 12:00'], EventReminder::orderBy('due_at')->get()->map(fn ($r) => $r->due_at->format('Y-m-d H:i'))->all());
         $this->assertSame('2026-10-26 02:59', $e->cutoff()->format('Y-m-d H:i'));
+    }
+
+    public function test_nearby_start_notice_is_not_immediate_and_survives_the_next_scheduler_minute(): void
+    {
+        $event = app(Events::class)->save($this->user, $this->input(['start_date' => '2026-10-23', 'start_time' => '09:03', 'reminder_options' => ['at_start']]));
+        $reminder = EventReminder::sole();
+        $this->assertSame('2026-10-23 12:03:00', $reminder->due_at->toDateTimeString());
+        $this->assertSame('2026-10-23 12:13:00', $reminder->useful_until->toDateTimeString());
+        $this->assertSame('2026-10-23 12:03:00', $event->cutoff()->toDateTimeString());
+        app(Reminders::class)->dispatchDue();
+        $this->assertDatabaseCount('inbox_notices', 0);
+
+        $this->travelTo(now()->addMinutes(3)->addSeconds(30));
+        app(Reminders::class)->dispatchDue();
+        app(Reminders::class)->dispatchDue();
+        $this->assertDatabaseCount('inbox_notices', 1);
+        $this->assertSame('delivered', $reminder->fresh()->internal_status);
+        $this->assertSame('off', $reminder->fresh()->email_status);
+        Queue::assertNotPushed(SendReminderEmail::class);
+        Mail::assertNothingSent();
+    }
+
+    public function test_start_notice_expires_at_the_exact_ten_minute_boundary(): void
+    {
+        app(Events::class)->save($this->user, $this->input(['start_date' => '2026-10-23', 'start_time' => '09:01', 'reminder_options' => ['at_start'], 'email_reminders' => 1]));
+        $this->travelTo(now()->addMinutes(11));
+        app(Reminders::class)->dispatchDue();
+        $this->assertSame('expired', EventReminder::sole()->internal_status);
+        $this->assertSame('expired', EventReminder::sole()->email_status);
+        $this->assertDatabaseCount('inbox_notices', 0);
+        Queue::assertNotPushed(SendReminderEmail::class);
+        Mail::assertNothingSent();
+    }
+
+    public function test_start_notice_respects_an_explicit_end_before_the_grace_window(): void
+    {
+        $event = app(Events::class)->save($this->user, $this->input(['start_date' => '2026-10-23', 'start_time' => '09:01', 'end_time' => '09:02', 'reminder_options' => ['at_start'], 'email_reminders' => 1]));
+        $reminder = EventReminder::sole();
+        $this->assertTrue($reminder->useful_until->equalTo($event->cutoff()));
+        $this->travelTo(now()->addMinutes(2));
+        app(Reminders::class)->dispatchDue();
+        app(Reminders::class)->dispatchDue();
+        $this->assertSame('expired', $reminder->fresh()->internal_status);
+        $this->assertSame('expired', $reminder->fresh()->email_status);
+        $this->assertDatabaseCount('inbox_notices', 0);
+        // A stale queued job also rechecks the explicit end before SMTP.
+        $reminder->update(['email_status' => 'queued']);
+        (new SendReminderEmail($reminder->id))->handle();
+        $this->assertSame('expired', $reminder->fresh()->email_status);
+        Queue::assertNotPushed(SendReminderEmail::class);
+        Mail::assertNothingSent();
+    }
+
+    public function test_start_notice_can_combine_with_earlier_offsets_without_extending_their_cutoff(): void
+    {
+        $event = app(Events::class)->save($this->user, $this->input(['reminder_options' => ['day', 'hour', 'at_start']]));
+        $this->assertDatabaseCount('event_reminders', 3);
+        foreach (['day', 'hour'] as $offset) {
+            $this->assertTrue(EventReminder::where('offset', $offset)->sole()->useful_until->equalTo($event->cutoff()));
+        }
+        $this->assertTrue(EventReminder::where('offset', 'at_start')->sole()->useful_until->equalTo($event->starts_at->addMinutes(10)));
+    }
+
+    public function test_summary_distinguishes_internal_delivery_email_and_omitted_times(): void
+    {
+        $event = app(Events::class)->save($this->user, $this->input(['start_date' => '2026-10-23', 'start_time' => '09:03', 'reminder_options' => ['day', 'at_start']]));
+        $summary = app(ReminderSummary::class);
+        $rows = collect($summary->forEvent($event))->keyBy('label');
+        $this->assertSame('Programado.', $rows['Al comenzar']['internal']);
+        $this->assertSame('Desactivado para este evento.', $rows['Al comenzar']['email']);
+        $this->assertSame('No programado: ese horario ya había pasado al guardar.', $rows['24 horas antes']['internal']);
+        $this->travelTo(now()->addMinutes(4));
+        app(Reminders::class)->dispatchDue();
+        $rows = collect($summary->forEvent($event))->keyBy('label');
+        $this->assertSame('Disponible en Notificaciones.', $rows['Al comenzar']['internal']);
+
+        $event = app(Events::class)->save($this->user, $this->input(['start_date' => '2026-10-25', 'reminder_options' => ['day'], 'email_reminders' => 1]), $event->id);
+        EventReminder::where('calendar_event_id', $event->id)->where('version', $event->schedule_version)->update(['email_status' => 'uncertain']);
+        $rows = $summary->forEvent($event);
+        $this->assertCount(1, $rows);
+        $this->assertSame('Programado.', $rows[0]['internal']);
+        $this->assertSame('Envío sin confirmación. No se reintentará para evitar duplicados.', $rows[0]['email']);
     }
 
     public function test_text_edit_keeps_version_while_reschedule_cancels_old_jobs_and_deletion_cancels_new(): void

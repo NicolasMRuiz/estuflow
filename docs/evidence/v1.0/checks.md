@@ -13,9 +13,11 @@ Checkout local macOS ARM64 con Docker Desktop; rama `codex/v1.0`, sobre M05. Se 
 | Word | PASS: DOCX editable de 11 páginas, renderizado con LibreOffice del runtime y revisión visual de cada página |
 | PDF de avance | PASS: dos páginas de ejemplo renderizadas/inspeccionadas; contenido real y extracción de texto comprobados en PHPUnit |
 | Configuración local | .env y .env.testing intactos por comparación local de hashes, ambos ignorados |
-| GitHub Actions | Pendiente de registrar la corrida de esta rama |
+| GitHub Actions | Resultado del HEAD y enlaces a las corridas reales en [PR #6](https://github.com/NicolasMRuiz/estuflow/pull/6) |
 
 Las suites PHP y E2E corrieron secuencialmente sobre la base aislada, con guardas efectivas de servicios. El correo usó dobles o test-mailpit y OAuth dobles, sin proveedores reales. El código de los cuatro módulos, sus permisos, reversiones y preservación del avance se probaron en PostgreSQL. Las fallas iniciales de integración (anotaciones de tipos, revisión inicial del borrador y envío automatizado del formulario con CSRF) se corrigieron y se repitieron los checks; los resultados de la tabla corresponden a la ejecución posterior completa.
+
+La primera corrida de [push de `075f073`](https://github.com/NicolasMRuiz/estuflow/actions/runs/48851624700) terminó FAIL en test.sh y no ejecutó E2E. La configuración de aislamiento de PHPUnit, ya probada localmente, se publicó en `dc268fe`; la [corrida posterior](https://github.com/NicolasMRuiz/estuflow/actions/runs/48851801624) aprobó setup, arranque repetido, check y PHPUnit durante el registro. El resultado final de cada HEAD se mantiene en la PR para distinguirlo de los commits anteriores y no atribuir checks históricos a revisiones nuevas. No se hizo merge ni despliegue.
 
 La revisión de seguridad detectó 59 avisos previos en 12 paquetes Composer. Se actualizaron las versiones compatibles afectadas y lockfiles, sin bajar protecciones. [Hallazgos, correcciones y límites](../../security-review-v1.md). Los avisos de Vite sobre la flecha SVG pública no impiden la compilación: el recurso se sirve en runtime y fue comprobado en navegador; npm también informa la disponibilidad de una versión nueva, sin cambiar la versión de Node fuera del alcance.
 
